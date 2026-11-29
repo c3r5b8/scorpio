@@ -1,0 +1,40 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+NAME=sunshine
+OUTPUT="Virtual-$NAME"
+RES=${2:-1920x1200}
+PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/sunshine-virtual-output.pid"
+TIMEOUT=10
+
+output_present() {
+  kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -q "$OUTPUT"
+}
+
+case ${1:-} in
+  start)
+    if [[ -f $PIDFILE ]]; then kill "$(cat "$PIDFILE")" 2>/dev/null || true; fi
+    PORT=$((5900 + RANDOM % 10000))
+    PASS=$(openssl rand -hex 12)
+    setsid krfb-virtualmonitor --resolution "$RES" --name "$NAME" \
+      --port "$PORT" --password "$PASS" >/dev/null 2>&1 &
+    echo $! > "$PIDFILE"
+    for ((i = 0; i < TIMEOUT * 10; i++)); do
+      if output_present; then
+        sleep 0.5
+        exit 0
+      fi
+      sleep 0.1
+    done
+    echo "$OUTPUT did not appear within ${TIMEOUT}s" >&2
+    exit 1
+    ;;
+  stop)
+    if [[ -f $PIDFILE ]]; then kill "$(cat "$PIDFILE")" 2>/dev/null || true; fi
+    rm -f "$PIDFILE"
+    ;;
+  *)
+    echo "usage: $0 start|stop [WxH]" >&2
+    exit 2
+    ;;
+esac
