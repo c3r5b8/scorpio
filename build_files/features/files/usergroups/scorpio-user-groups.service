@@ -1,0 +1,11 @@
+[Unit]
+Description=Add c3r5b8 to the groups listed in /usr/lib/scorpio/user-groups.d
+After=systemd-sysusers.service
+Before=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/scorpio/user-groups
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,122 @@
+FROM quay.io/fedora/fedora-bootc:latest
+
+ARG PAYLOAD_REF=localhost/scorpio-antares:latest
+ARG TARGET_REF=${PAYLOAD_REF}
+
+RUN dnf install -y \
+    anaconda \
+    anaconda-webui \
+    anaconda-install-img-deps \
+    anaconda-dracut \
+    dracut-config-generic \
+    dracut-network \
+    net-tools \
+    grub2-efi-x64-cdboot \
+    plymouth \
+    firefox \
+    default-fonts-core-sans \
+    default-fonts-other-sans \
+    google-noto-sans-cjk-fonts \
+    xorriso \
+    squashfs-tools \
+    jq \
+    && dnf clean all
+
+RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
+
+RUN mkdir -p /usr/lib/image-builder/bootc
+RUN cat > /usr/lib/image-builder/bootc/iso.yaml <<'EOF'
+label: "bootc-Installer"
+grub2:
+  timeout: 5
+  entries:
+    - name: "Install (bootc, offline)"
+      linux: ${kernelpath} ${root} inst.graphical
+      initrd: ${initrdpath}
+EOF
+
+RUN cat > /usr/share/anaconda/interactive-defaults.ks <<EOF
+bootc --source-imgref containers-storage:${PAYLOAD_REF} --target-imgref ${TARGET_REF}
+
+%pre-install --erroronfail
+tmp=/mnt/sysimage/home/.bootc-install-tmp
+mountpoint -q /mnt/sysimage/home || tmp=/mnt/sysimage/boot/.bootc-install-tmp
+mkdir -p "\$tmp"
+mount --bind "\$tmp" /var/tmp
+%end
+
+%post --nochroot
+umount -l /var/tmp
+rm -rf /mnt/sysimage/home/.bootc-install-tmp /mnt/sysimage/boot/.bootc-install-tmp
+%end
+
+%post --erroronfail
+grep -v ' / ' /etc/fstab > /etc/fstab.new || true
+mv /etc/fstab.new /etc/fstab
+%end
+
+EOF
+
+RUN cat > /.buildstamp <<EOF
+[Main]
+Product=Fedora
+Version=$(rpm -E %fedora)
+IsFinal=True
+UUID=custom.x86_64
+[Compose]
+Lorax=custom
+EOF
+
+RUN echo "install:x:0:0:root:/root:/usr/libexec/anaconda/run-anaconda" >> /etc/passwd && \
+    echo "install::14438:0:99999:7:::" >> /etc/shadow && \
+    passwd -d root
+
+RUN mv /usr/share/anaconda/list-harddrives-stub /usr/bin/list-harddrives && \
+    mv /etc/yum.repos.d /etc/anaconda.repos.d && \
+    ln -s /lib/systemd/system/anaconda.target /etc/systemd/system/default.target && \
+    rm -v /usr/lib/systemd/system-generators/systemd-gpt-auto-generator
+
+RUN ln -s /usr/lib/systemd/system/anaconda-shell@.service /usr/lib/systemd/system/autovt@.service
+
+RUN mkdir -p /usr/lib/systemd/logind.conf.d
+RUN cat > /usr/lib/systemd/logind.conf.d/anaconda-shell.conf <<'EOF'
+ReserveVT=2
+EOF
+
+RUN cat > /usr/lib/ostree/prepare-root.conf <<'EOF'
+[composefs]
+enabled = no
+[sysroot]
+readonly = true
+EOF
+
+RUN touch /xor_overlayfs
+RUN mkdir -p /usr/lib/systemd/system/sysroot.mount.d
+RUN cat > /usr/lib/systemd/system/scorpio-live-overlay.service <<'EOF'
+[Unit]
+DefaultDependencies=no
+After=dracut-initqueue.service
+Before=sysroot.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/mkdir -p /run/overlayfs /run/ovlwork
+EOF
+RUN cat > /usr/lib/systemd/system/sysroot.mount.d/overlay.conf <<'EOF'
+[Unit]
+After=dracut-initqueue.service scorpio-live-overlay.service
+Requires=dracut-initqueue.service scorpio-live-overlay.service
+
+[Mount]
+What=LiveOS_rootfs
+Type=overlay
+Options=lowerdir=/run/rootfsbase,upperdir=/run/overlayfs,workdir=/run/ovlwork
+EOF
+RUN printf '%s\n' 'install_items+=" /xor_overlayfs /usr/lib/systemd/system/scorpio-live-overlay.service /usr/lib/systemd/system/sysroot.mount.d/overlay.conf /.buildstamp "' > /usr/lib/dracut/dracut.conf.d/50-installer-live.conf
+
+RUN mkdir -p "$(realpath /root)" && \
+    kernel=$(kernel-install list --json pretty | jq -r '.[] | select(.has_kernel == true) | .version') && \
+    DRACUT_NO_XATTR=1 dracut --force -v --zstd --reproducible --no-hostonly \
+        --add "anaconda" \
+        "/usr/lib/modules/${kernel}/initramfs.img" "${kernel}"

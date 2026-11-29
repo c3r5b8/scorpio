@@ -1,0 +1,33 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+list=/usr/share/scorpio/flatpaks.yaml
+state="${XDG_STATE_HOME:-$HOME/.local/state}/scorpio/flatpaks.sha256"
+cur=$(sha256sum "$list" "$0")
+
+if [[ -f $state && $(<"$state") == "$cur" ]]; then
+    exit 0
+fi
+
+mapfile -t wanted < <(awk '$1 == "-" { print $2 }' "$list")
+
+flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+for app in "${wanted[@]}"; do
+    if ! flatpak --user info "$app" >/dev/null 2>&1; then
+        echo "installing $app"
+        flatpak --user install --noninteractive -y flathub "$app"
+    fi
+done
+
+mapfile -t installed < <(flatpak --user list --app --columns=application)
+for app in "${installed[@]}"; do
+    if [[ " ${wanted[*]} " != *" $app "* ]]; then
+        echo "removing undeclared user flatpak $app"
+        flatpak --user uninstall --noninteractive -y "$app"
+    fi
+done
+flatpak --user uninstall --noninteractive -y --unused
+
+mkdir -p "${state%/*}"
+printf '%s\n' "$cur" >"$state"

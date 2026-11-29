@@ -1,0 +1,11 @@
+[Unit]
+Description=Media disk (jellyfin, audiobookshelf, qbittorrent)
+
+[Mount]
+What=/dev/disk/by-id/nvme-CT2000P5SSD8_202228691C92-part1
+Where=/var/mnt/media
+Type=ext4
+Options=noatime,nofail,x-systemd.device-timeout=10s,context=system_u:object_r:container_file_t:s0
+
+[Install]
+WantedBy=local-fs.target

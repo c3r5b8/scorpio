@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+src=/usr/share/scorpio/chezmoi
+config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.yaml"
+
+mkdir -p "${config%/*}"
+chezmoi execute-template --init --no-tty --source "$src" \
+    <"$src/.chezmoi.yaml.tmpl" >"$config.new"
+mv "$config.new" "$config"
+
+exec chezmoi apply --no-tty --force --source "$src" --config "$config"

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>Public</short>
+  <description>scorpio</description>
+  <service name="ssh"/>
+  <service name="dhcpv6-client"/>
+  <service name="mdns"/>
+  <port protocol="tcp" port="5201"/>
+  <port protocol="udp" port="5201"/>
+  <port protocol="udp" port="41641"/>
+</zone>

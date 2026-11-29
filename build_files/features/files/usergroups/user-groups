@@ -1,0 +1,4 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+usermod -aG "$(cat /usr/lib/scorpio/user-groups.d/*.list | paste -sd,)" c3r5b8

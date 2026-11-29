@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+set -euo pipefail
+shopt -s nullglob
+
+[[ -f /home/c3r5b8/.config/age/keys.txt ]] || exit 0
+
+umask 077
+mkdir -p /run/secrets
+
+for secret in /usr/share/scorpio/secrets/*; do
+    age -d -i /home/c3r5b8/.config/age/keys.txt -o "/run/secrets/${secret##*/}" "$secret"
+    chmod 0400 "/run/secrets/${secret##*/}"
+done

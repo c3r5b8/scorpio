@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>Public</short>
+  <description>sargas</description>
+  <service name="ssh"/>
+  <service name="dhcpv6-client"/>
+  <service name="mdns"/>
+  <service name="dns"/>
+  <service name="http"/>
+  <service name="https"/>
+  <port protocol="tcp" port="5380"/>
+  <port protocol="tcp" port="14014"/>
+  <port protocol="udp" port="14014"/>
+  <port protocol="tcp" port="5201"/>
+  <port protocol="udp" port="5201"/>
+  <port protocol="udp" port="41641"/>
+</zone>

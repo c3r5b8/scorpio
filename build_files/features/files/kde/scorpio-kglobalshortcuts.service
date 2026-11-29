@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply KDE shortcuts before KWin
+Before=plasma-kwin_wayland.service plasma-kwin_x11.service
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/scorpio/kglobalshortcuts-apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=plasma-kwin_wayland.service plasma-kwin_x11.service

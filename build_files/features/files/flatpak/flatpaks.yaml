@@ -1,0 +1,5 @@
+flatpaks:
+  - org.jellyfin.JellyfinDesktop
+  - com.mikrotik.WinBox
+  - md.obsidian.Obsidian
+  - sh.cider.Cider

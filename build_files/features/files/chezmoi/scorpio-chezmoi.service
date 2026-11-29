@@ -1,0 +1,13 @@
+[Unit]
+Description=Apply dotfiles from the image (chezmoi)
+Documentation=file:///usr/share/scorpio/chezmoi/README.md
+ConditionPathExists=/usr/share/scorpio/chezmoi/.chezmoi.yaml.tmpl
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/scorpio/chezmoi-apply
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=graphical-session.target

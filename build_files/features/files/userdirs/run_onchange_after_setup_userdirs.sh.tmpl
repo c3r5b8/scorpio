@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# user-dirs.dirs hash: {{ include "dot_config/user-dirs.dirs" | sha256sum }}
+set -euo pipefail
+
+for dir in Downloads Documents Pictures Music Videos Desktop Templates Public Projects; do
+    [[ -d "$HOME/$dir" ]] && rmdir --ignore-fail-on-non-empty "$HOME/$dir"
+done
+
+if command -v xdg-user-dirs-update >/dev/null; then
+    xdg-user-dirs-update
+fi
+
+for dir in Downloads Documents Pictures Music Videos Desktop Templates Public Projects; do
+    [[ -d "$HOME/$dir" ]] && rmdir --ignore-fail-on-non-empty "$HOME/$dir"
+done

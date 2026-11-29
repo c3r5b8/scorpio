@@ -1,0 +1,13 @@
+[Unit]
+Description=Traefik HTTPS (entrypoint "websecure")
+ConditionUser=c3r5b8
+
+[Socket]
+ListenStream=0.0.0.0:443
+ListenStream=[::]:443
+BindIPv6Only=ipv6-only
+FileDescriptorName=websecure
+Service=traefik.service
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,23 @@
+{{- if lookPath "firefox" -}}
+#!/usr/bin/env bash
+# user.js hash: {{ include "dot_config/mozilla/firefox/user.js" | sha256sum }}
+set -euo pipefail
+
+src="$HOME/.config/mozilla/firefox/user.js"
+ini="$HOME/.config/mozilla/firefox/profiles.ini"
+
+if [[ ! -f $ini ]]; then
+    timeout 10 firefox --headless >/dev/null 2>&1 || true
+    rm -rf "$HOME/firefox"
+fi
+[[ -f $ini ]] || exit 0
+
+while IFS= read -r rel; do
+    dir="$HOME/.config/mozilla/firefox/$rel"
+    [[ -d $dir ]] || continue
+    if ! cmp -s "$src" "$dir/user.js"; then
+        cp "$src" "$dir/user.js"
+        echo "firefox user.js deployed to $rel"
+    fi
+done < <(awk -F= '/^Path=/ {print $2}' "$ini")
+{{ end -}}

@@ -1,0 +1,34 @@
+[Unit]
+Description=Traefik
+ConditionUser=c3r5b8
+Requires=traefik-http.socket traefik-https.socket
+After=traefik-http.socket traefik-https.socket podman.socket
+Wants=podman.socket
+
+[Container]
+ContainerName=traefik
+Image=docker.io/library/traefik:latest
+AutoUpdate=registry
+Network=homelab.network
+NetworkAlias=traefik
+EnvironmentFile=%h/.config/homelab/traefik.env
+Volume=/usr/share/scorpio/homelab/traefik/traefik.yaml:/etc/traefik/traefik.yaml:ro
+Volume=/usr/share/scorpio/homelab/traefik/dynamic_conf:/etc/traefik/dynamic_conf:ro
+Volume=%h/homelab/traefik/acme:/etc/traefik/acme
+Volume=%t/podman/podman.sock:/var/run/docker.sock
+SecurityLabelDisable=true
+Label=traefik.enable=true
+Label=traefik.http.routers.traefik.rule=Host(`proxy.c3r5b8.dev`)
+Label=traefik.http.services.traefik.loadbalancer.server.port=8080
+Label=traefik.http.routers.traefik.middlewares=localOnly@file
+Label=glance.name=traefik
+Label=glance.icon=si:traefikproxy
+Label=glance.url=https://proxy.c3r5b8.dev
+Label=glance.same-tab=true
+Label=glance.hide=false
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

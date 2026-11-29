@@ -1,0 +1,23 @@
+{{- if lookPath "thunderbird" -}}
+#!/usr/bin/env bash
+# user.js hash: {{ include "dot_thunderbird/user.js" | sha256sum }}
+set -euo pipefail
+
+src="$HOME/.thunderbird/user.js"
+ini="$HOME/.thunderbird/profiles.ini"
+
+if [[ ! -f $ini ]]; then
+    timeout 10 thunderbird --headless >/dev/null 2>&1 || true
+    rm -rf "$HOME/thunderbird"
+fi
+[[ -f $ini ]] || exit 0
+
+while IFS= read -r rel; do
+    dir="$HOME/.thunderbird/$rel"
+    [[ -d $dir ]] || continue
+    if ! cmp -s "$src" "$dir/user.js"; then
+        cp "$src" "$dir/user.js"
+        echo "thunderbird user.js deployed to $rel"
+    fi
+done < <(awk -F= '/^Path=/ {print $2}' "$ini")
+{{ end -}}

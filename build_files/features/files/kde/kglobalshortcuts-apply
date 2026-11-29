@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+
+import os
+import pathlib
+import tempfile
+
+src = pathlib.Path("/usr/share/scorpio/kglobalshortcutsrc")
+dst = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "kglobalshortcutsrc"
+
+
+def ini_unescape(s):
+    out = []
+    i = 0
+    while i < len(s):
+        if s[i] != "\\":
+            out.append(s[i])
+            i += 1
+            continue
+        if i + 1 >= len(s):
+            out.append("\\")
+            break
+        c = s[i + 1]
+        if c == "s":
+            out.append(" ")
+        elif c == "t":
+            out.append("\t")
+        elif c == "n":
+            out.append("\n")
+        elif c == "r":
+            out.append("\r")
+        elif c == "\\":
+            out.append("\\")
+        elif c in ";,":
+            out.append("\\")
+            out.append(c)
+        else:
+            out.append("\\")
+            out.append(c)
+        i += 2
+    return "".join(out)
+
+
+def list_split(s):
+    if s == "\\0":
+        return [""]
+    value, val, quoted = [], [], False
+    for c in s:
+        if quoted:
+            val.append(c)
+            quoted = False
+        elif c == "\\":
+            quoted = True
+        elif c == ",":
+            value.append("".join(val))
+            val = []
+        else:
+            val.append(c)
+    value.append("".join(val))
+    return value
+
+
+def list_join(items):
+    def esc(s):
+        return s.replace("\\", "\\\\").replace(",", "\\,")
+
+    if not items:
+        return ""
+    v = ",".join(esc(s) for s in items)
+    return "\\0" if v == "" else v
+
+
+def ini_escape(s):
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+
+
+def parse(text):
+    groups = {}
+    order = []
+    cur = None
+    for line in text.splitlines():
+        if line.startswith("[") and line.endswith("]"):
+            cur = line[1:-1]
+            if cur not in groups:
+                groups[cur] = []
+                order.append(cur)
+            continue
+        if cur is None:
+            continue
+        groups[cur].append(line)
+    return groups, order
+
+
+def key_of(line):
+    if "=" not in line or line.startswith("#"):
+        return None
+    return line.split("=", 1)[0]
+
+
+def set_key(lines, key, value):
+    for i, line in enumerate(lines):
+        if key_of(line) == key:
+            lines[i] = f"{key}={value}"
+            return
+    lines.append(f"{key}={value}")
+
+
+src_groups, src_order = parse(src.read_text())
+if dst.exists():
+    dst_groups, dst_order = parse(dst.read_text())
+else:
+    dst_groups, dst_order = {}, []
+
+for g in src_order:
+    if g not in dst_groups:
+        dst_groups[g] = []
+        dst_order.append(g)
+    service = g.startswith("services][")
+    for line in src_groups[g]:
+        key = key_of(line)
+        if key is None:
+            continue
+        current = ini_unescape(line.split("=", 1)[1])
+        if service:
+            set_key(dst_groups[g], key, line.split("=", 1)[1])
+            continue
+        existing = None
+        for dl in dst_groups[g]:
+            if key_of(dl) == key:
+                existing = list_split(ini_unescape(dl.split("=", 1)[1]))
+                break
+        if existing is not None and len(existing) == 3:
+            value = [current, existing[1], existing[2]]
+        else:
+            value = [current, "", ""]
+        set_key(dst_groups[g], key, ini_escape(list_join(value)))
+
+text = ""
+for g in dst_order:
+    text += f"[{g}]\n"
+    for line in dst_groups[g]:
+        if line != "":
+            text += line + "\n"
+    text += "\n"
+
+dst.parent.mkdir(parents=True, exist_ok=True)
+fd, tmp = tempfile.mkstemp(dir=dst.parent, prefix=".kglobalshortcutsrc.")
+os.write(fd, text.encode())
+os.close(fd)
+os.replace(tmp, dst)
